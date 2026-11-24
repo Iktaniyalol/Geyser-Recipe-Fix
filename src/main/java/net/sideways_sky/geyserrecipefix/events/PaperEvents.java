@@ -8,6 +8,9 @@ import net.sideways_sky.geyserrecipefix.inventories.SimInventory;
 import net.sideways_sky.geyserrecipefix.inventories.SmithingSim;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.inventory.CraftInventoryView;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -53,13 +56,33 @@ public class PaperEvents implements Listener {
         )){
 
             AbstractContainerMenu menu = ((CraftInventoryView<?, ?>) e.getView()).getHandle();
-            SimInventory sim = openMenus.get(menu.containerId);
+            SimInventory sim = getSim(e.getPlayer().getUniqueId(), menu.containerId);
             if(sim == null){
                 debugInfo("New Sim; Wid:"+menu.containerId);
                 sim = e.getInventory().getType() == InventoryType.ANVIL ? new AnvilSim() : new SmithingSim();
             }
             sim.menu = menu;
-            openMenus.put(menu.containerId, sim);
+            putSim(e.getPlayer().getUniqueId(), menu.containerId, sim);
+        }
+    }
+
+    @EventHandler
+    public static void onQuit(PlayerQuitEvent e){
+        removeAllSims(e.getPlayer().getUniqueId());
+        forwardSkips.remove(e.getPlayer());
+    }
+
+    // LOWEST so plugins that customise anvil results (custom enchants etc.) see the corrected result.
+    @EventHandler(priority = EventPriority.LOWEST)
+    public static void onPrepareAnvil(PrepareAnvilEvent e){
+        AbstractContainerMenu menu = ((CraftInventoryView<?, ?>) e.getView()).getHandle();
+        SimInventory sim = getSim(e.getView().getPlayer().getUniqueId(), menu.containerId);
+        if(!(sim instanceof AnvilSim anvilSim) || sim.menu != menu){
+            return;
+        }
+        if(anvilSim.syncRenameText()){
+            // Paper applies the event's result after handlers run, so hand it the recomputed one.
+            e.setResult(e.getInventory().getItem(AnvilSim.AnvilSlot.RESULT.backIdx));
         }
     }
 }

@@ -24,11 +24,11 @@ public class ProtocolEvents implements PacketListener {
             case PacketType.Play.Client.CLOSE_WINDOW -> {
                 WrapperPlayClientCloseWindow packet = new WrapperPlayClientCloseWindow(event);
                 debugInfo("Client Close; Wid:" + packet.getWindowId());
-                openMenus.remove(packet.getWindowId());
+                removeSim(event.getUser().getUUID(), packet.getWindowId());
             }
             case PacketType.Play.Client.CLICK_WINDOW -> {
                 WrapperPlayClientClickWindow packet = new WrapperPlayClientClickWindow(event);
-                SimInventory sim = openMenus.get(packet.getWindowId());
+                SimInventory sim = getSim(event.getUser().getUUID(), packet.getWindowId());
                 if(sim == null){
                     debugInfo("Client Click Non-Sim; Wid:"+packet.getWindowId());
                     return;}
@@ -69,7 +69,7 @@ public class ProtocolEvents implements PacketListener {
         switch (event.getPacketType()){
             case PacketType.Play.Server.OPEN_WINDOW -> {
                 WrapperPlayServerOpenWindow packet = new WrapperPlayServerOpenWindow(event);
-                SimInventory sim = openMenus.get(packet.getContainerId());
+                SimInventory sim = getSim(event.getUser().getUUID(), packet.getContainerId());
                 if(sim == null){
                     debugInfo("Server Open Non-Sim; Wid:" + packet.getContainerId());
                     return;}
@@ -80,11 +80,11 @@ public class ProtocolEvents implements PacketListener {
             case PacketType.Play.Server.CLOSE_WINDOW -> {
                 WrapperPlayServerCloseWindow packet = new WrapperPlayServerCloseWindow(event);
                 debugInfo("Server Close; Wid:" + packet.getWindowId());
-                openMenus.remove(packet.getWindowId());
+                removeSim(event.getUser().getUUID(), packet.getWindowId());
             }
             case  PacketType.Play.Server.WINDOW_ITEMS -> {
                 WrapperPlayServerWindowItems packet = new WrapperPlayServerWindowItems(event);
-                SimInventory sim = openMenus.get(packet.getWindowId());
+                SimInventory sim = getSim(event.getUser().getUUID(), packet.getWindowId());
                 if(sim == null){
                     debugInfo("Server Items Non-Sim; Wid:" + packet.getWindowId());
                     return;}
@@ -94,7 +94,7 @@ public class ProtocolEvents implements PacketListener {
             }
             case  PacketType.Play.Server.WINDOW_PROPERTY -> {
                 WrapperPlayServerWindowProperty packet = new WrapperPlayServerWindowProperty(event);
-                SimInventory sim = openMenus.get(packet.getContainerId());
+                SimInventory sim = getSim(event.getUser().getUUID(), packet.getContainerId());
                 if(sim == null){
                     debugInfo("Server Property Non-Sim; Wid:" + packet.getContainerId());
                     return;}
@@ -106,7 +106,7 @@ public class ProtocolEvents implements PacketListener {
             }
             case PacketType.Play.Server.SET_SLOT -> {
                 WrapperPlayServerSetSlot packet = new WrapperPlayServerSetSlot(event);
-                SimInventory sim = openMenus.get(packet.getWindowId());
+                SimInventory sim = getSim(event.getUser().getUUID(), packet.getWindowId());
                 if(sim == null){
                     debugInfo("Server Slot Non-Sim; Wid:" + packet.getWindowId());
                     return;}

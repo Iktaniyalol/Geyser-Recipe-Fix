@@ -17,10 +17,15 @@ public class FloodgateHook implements Hook {
     }
 
     private boolean setup(){
-        if(Bukkit.getPluginManager().getPlugin("floodgate") == null){
+        if(!Bukkit.getPluginManager().isPluginEnabled("floodgate")){
             return false;
         }
-        api = FloodgateApi.getInstance();
+        try {
+            api = FloodgateApi.getInstance();
+        } catch (LinkageError e) {
+            Geyser_Recipe_Fix.logger.warning("Floodgate is installed but its API could not be used (" + e + ").");
+            return false;
+        }
 
         File rpf = new File(Geyser_Recipe_Fix.instance.getDataFolder(), "GeyserRecipeFix-Pack.mcpack");
         if(!rpf.exists()){

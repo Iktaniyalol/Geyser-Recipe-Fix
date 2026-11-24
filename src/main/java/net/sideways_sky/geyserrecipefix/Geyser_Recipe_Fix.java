@@ -14,14 +14,40 @@ import net.sideways_sky.geyserrecipefix.inventories.SmithingSim;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 public final class Geyser_Recipe_Fix extends JavaPlugin {
 
     public static Geyser_Recipe_Fix instance;
-    public static Map<Integer, SimInventory> openMenus = new HashMap<>();
+    // Window ids are per player, so menus are stored by player first (issue #22).
+    // Accessed from both netty and server threads.
+    private static final Map<UUID, Map<Integer, SimInventory>> openMenus = new ConcurrentHashMap<>();
+
+    public static SimInventory getSim(UUID player, int windowId){
+        if(player == null){
+            return null;
+        }
+        Map<Integer, SimInventory> menus = openMenus.get(player);
+        return menus == null ? null : menus.get(windowId);
+    }
+    public static void putSim(UUID player, int windowId, SimInventory sim){
+        openMenus.computeIfAbsent(player, k -> new ConcurrentHashMap<>()).put(windowId, sim);
+    }
+    public static void removeSim(UUID player, int windowId){
+        if(player == null){
+            return;
+        }
+        Map<Integer, SimInventory> menus = openMenus.get(player);
+        if(menus != null){
+            menus.remove(windowId);
+        }
+    }
+    public static void removeAllSims(UUID player){
+        openMenus.remove(player);
+    }
     public static Hook geyserApi;
 
     public static Logger logger;

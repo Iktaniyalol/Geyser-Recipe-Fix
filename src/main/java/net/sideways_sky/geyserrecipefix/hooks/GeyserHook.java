@@ -1,5 +1,6 @@
 package net.sideways_sky.geyserrecipefix.hooks;
 
+import net.sideways_sky.geyserrecipefix.Geyser_Recipe_Fix;
 import org.bukkit.Bukkit;
 import org.geysermc.geyser.api.GeyserApi;
 
@@ -16,11 +17,17 @@ public class GeyserHook implements Hook {
     }
 
     private boolean setup() {
-        if(Bukkit.getPluginManager().getPlugin("Geyser-Spigot") == null){
+        if(!Bukkit.getPluginManager().isPluginEnabled("Geyser-Spigot")){
             return false;
         }
-        api = GeyserApi.api();
-        events = new GeyserEvents(this);
+        try {
+            api = GeyserApi.api();
+            events = new GeyserEvents(this);
+        } catch (LinkageError | IllegalStateException e) {
+            // Geyser is installed but failed to start, or its API changed. Fall back to Floodgate.
+            Geyser_Recipe_Fix.logger.warning("Geyser-Spigot is installed but its API could not be used (" + e + "). Falling back to Floodgate if present.");
+            return false;
+        }
         return true;
     }
 

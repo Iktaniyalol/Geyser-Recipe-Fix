@@ -5,9 +5,12 @@ import org.geysermc.event.subscribe.Subscribe;
 import org.geysermc.geyser.api.event.EventBus;
 import org.geysermc.geyser.api.event.EventRegistrar;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineCustomItemsEvent;
-import org.geysermc.geyser.api.event.lifecycle.GeyserLoadResourcePacksEvent;
+import org.geysermc.geyser.api.event.lifecycle.GeyserDefineResourcePacksEvent;
 import org.geysermc.geyser.api.item.custom.CustomItemData;
 import org.geysermc.geyser.api.item.custom.CustomItemOptions;
+
+import org.geysermc.geyser.api.pack.PackCodec;
+import org.geysermc.geyser.api.pack.ResourcePack;
 
 import java.io.File;
 
@@ -15,7 +18,7 @@ public class GeyserEvents implements EventRegistrar {
     public GeyserEvents(GeyserHook hook){
         EventBus<EventRegistrar> bus = hook.api.eventBus();
         bus.register(this, this);
-        bus.subscribe(this, GeyserLoadResourcePacksEvent.class, this::onGeyserLoadResourcePacks);
+        bus.subscribe(this, GeyserDefineResourcePacksEvent.class, this::onGeyserDefineResourcePacks);
         bus.subscribe(this, GeyserDefineCustomItemsEvent.class, this::onGeyserDefineCustomItems);
     }
     @Subscribe
@@ -25,11 +28,11 @@ public class GeyserEvents implements EventRegistrar {
         ).name("empty").displayName(" ").build());
     }
     @Subscribe
-    public void onGeyserLoadResourcePacks(GeyserLoadResourcePacksEvent e){
+    public void onGeyserDefineResourcePacks(GeyserDefineResourcePacksEvent e){
         File rp = new File(Geyser_Recipe_Fix.instance.getDataFolder(), "GeyserRecipeFix-Pack.mcpack");
         if(!rp.exists()){
             Geyser_Recipe_Fix.instance.saveResource("GeyserRecipeFix-Pack.mcpack", true);
         }
-        e.resourcePacks().add(rp.toPath());
+        e.register(ResourcePack.create(PackCodec.path(rp.toPath())));
     }
 }

@@ -5,10 +5,12 @@ import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.Style;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AnvilMenu;
 import org.bukkit.Material;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.Player;
 
 import org.bukkit.inventory.meta.ItemMeta;
@@ -16,6 +18,7 @@ import net.sideways_sky.geyserrecipefix.config.WorkstationMode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class AnvilSim extends SimInventory {
     public static WorkstationMode mode;
@@ -104,8 +107,33 @@ public class AnvilSim extends SimInventory {
         ServerPlayer serverPlayer = ((CraftPlayer) player).getHandle();
         AnvilMenu advMenu = (AnvilMenu) menu;
         boolean canTake = advMenu.getSlot(advMenu.getResultSlot()).mayPickup(serverPlayer);
-        serverPlayer.containerSynchronizer.sendSlotChange(menu, AnvilSlot.COST.backIdx, net.minecraft.world.item.ItemStack.fromBukkitCopy(getCostIndicator(cost, canTake)));
+        serverPlayer.containerSynchronizer.sendSlotChange(menu, AnvilSlot.COST.backIdx, CraftItemStack.asNMSCopy(getCostIndicator(cost, canTake)));
     }
+    /**
+     * Keeps an item's custom name when it goes through the simulated anvil (issue #19).
+     * <p>
+     * Vanilla treats a blank rename box plus a custom-named input as "remove the name".
+     * The Java client pre-fills the box with the item's name, but this chest menu has no
+     * rename box, so the text stays blank and every custom name was dropped. We do what the
+     * Java client does: make the rename text match the input's current name, then let vanilla
+     * recompute the result.
+     *
+     * @return true if the result was recomputed
+     */
+    public boolean syncRenameText(){
+        if(!(menu instanceof AnvilMenu anvil)){
+            return false;
+        }
+        net.minecraft.world.item.ItemStack input = anvil.getSlot(0).getItem();
+        String desired = input.has(DataComponents.CUSTOM_NAME) ? input.getHoverName().getString() : null;
+        if(Objects.equals(desired, anvil.itemName)){
+            return false;
+        }
+        anvil.itemName = desired;
+        anvil.createResult();
+        return true;
+    }
+
     private org.bukkit.inventory.ItemStack getCostIndicator(int cost, boolean canTake){
         if(cost <= 0){
             return bukkitFiller;

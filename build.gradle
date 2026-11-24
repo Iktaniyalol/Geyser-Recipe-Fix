@@ -1,11 +1,17 @@
 plugins {
     id 'java'
-    id("xyz.jpenilla.run-paper") version "3.0.2"
-    id("io.papermc.paperweight.userdev") version "2.0.0-beta.19"
+    id("xyz.jpenilla.run-paper") version "3.1.0"
+    id("io.papermc.paperweight.userdev") version "2.0.0-beta.24"
 }
 
 group = 'net.sideways_sky'
-version = '1.5'
+version = '1.6'
+
+// Built once against the oldest supported version (Java 21 bytecode), which also runs on newer
+// versions whose internals haven't changed. Override to compile-check a newer version:
+//   ./gradlew compileJava -PpaperDevBundle=26.3.build.262-stable -PjavaVersion=25
+def paperDevBundle = (findProperty('paperDevBundle') ?: '1.21.11-R0.1-SNAPSHOT').toString()
+def targetJavaVersion = (findProperty('javaVersion') ?: '21').toString() as int
 
 repositories {
     mavenCentral()
@@ -25,26 +31,54 @@ repositories {
 }
 
 dependencies {
-    compileOnly('org.geysermc.geyser:api:2.8.3-SNAPSHOT')
-    compileOnly('org.geysermc.floodgate:api:2.2.4-SNAPSHOT')
-    paperweight.paperDevBundle("1.21.8-R0.1-SNAPSHOT")
-    compileOnly( "com.github.retrooper:packetevents-spigot:2.10.0")
+    compileOnly('org.geysermc.geyser:api:2.12.1-SNAPSHOT')
+    compileOnly('org.geysermc.floodgate:api:2.2.5-SNAPSHOT')
+    paperweight.paperDevBundle(paperDevBundle)
+    compileOnly("com.github.retrooper:packetevents-spigot:2.14.0")
+}
+
+// Geyser and Floodgate for the test server (Floodgate for Spigot isn't on Modrinth).
+def downloadGeyserPlugins = tasks.register('downloadGeyserPlugins') {
+    def outDir = layout.projectDirectory.dir('run/test-plugins')
+    outputs.dir(outDir)
+    doLast {
+        def dir = outDir.asFile
+        dir.mkdirs()
+        ['geyser', 'floodgate'].each { name ->
+            def target = new File(dir, "${name}-spigot.jar")
+            if (target.exists()) return
+            def conn = URI.create("https://download.geysermc.org/v2/projects/${name}/versions/latest/builds/latest/downloads/spigot").toURL().openConnection()
+            conn.setRequestProperty('User-Agent', 'Geyser-Recipe-Fix-dev')
+            conn.setRequestProperty('Accept', '*/*')
+            conn.inputStream.withStream { target.bytes = it.bytes }
+        }
+    }
 }
 
 tasks {
+    // Test server: ./gradlew runServer [-PtestMc=26.3]  (Java on :25565, Bedrock via Geyser on :19132)
+    // Each version runs in its own run/<version> folder so worlds aren't upgraded in place.
     runServer {
-        minecraftVersion("1.21.8")
+        def testMc = (findProperty('testMc') ?: '1.21.11').toString()
+        minecraftVersion(testMc)
+        runDirectory = layout.projectDirectory.dir("run/${testMc}")
+        jvmArgs('-Dcom.mojang.eula.agree=true')
+        // 26.x servers need Java 25; the plugin itself stays Java 21 bytecode.
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(testMc.startsWith('1.') ? 21 : 25)
+        }
+        downloadPlugins {
+            modrinth("packetevents", "2.14.0+spigot")
+            modrinth("viaversion", "5.12.2") // Geyser speaks the newest Java protocol; needed on older servers
+        }
+        // GeyserMC's download server rejects run-paper's requests, so these are fetched separately.
+        dependsOn(downloadGeyserPlugins)
+        pluginJars(fileTree('run/test-plugins') { include '*.jar' })
     }
 }
 
-def targetJavaVersion = 21
 java {
-    def javaVersion = JavaVersion.toVersion(targetJavaVersion)
-    sourceCompatibility = javaVersion
-    targetCompatibility = javaVersion
-    if (JavaVersion.current() < javaVersion) {
-        toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
-    }
+    toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
 }
 
 tasks.withType(JavaCompile).configureEach {
