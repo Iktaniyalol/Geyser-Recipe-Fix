@@ -18,8 +18,6 @@ public class GeyserEvents implements EventRegistrar {
     public GeyserEvents(GeyserHook hook){
         EventBus<EventRegistrar> bus = hook.api.eventBus();
         bus.register(this, this);
-        bus.subscribe(this, GeyserDefineResourcePacksEvent.class, this::onGeyserDefineResourcePacks);
-        bus.subscribe(this, GeyserDefineCustomItemsEvent.class, this::onGeyserDefineCustomItems);
     }
     @Subscribe
     public void onGeyserDefineCustomItems(GeyserDefineCustomItemsEvent e){
